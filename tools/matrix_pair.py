@@ -4,7 +4,8 @@ from pathlib import Path
 import xml.etree.ElementTree as E
 import sys
 
-def make(src, dst, repeats=5):
+def make(src, dst, repeats=5, first=1):
+    assert first in (1,6) and repeats >= 1
     tree=E.parse(src)
     primary=tree.find('cues/cue')
     assert primary.get('module')=='renab_jfr_lab'
@@ -87,7 +88,20 @@ def make(src, dst, repeats=5):
             if action.get('value')=='$round == $limit':
                 action.insert(0,E.Element('debug_to_file',name="'JFR.log'",output='true',append='true',
                     text="'"+tag+" final clock=%1 groups=%2 slots=%3'.[player.age / 1s,player.entity.$JFD_Groups.count,player.entity.$JFD_Slots.count]"))
+    # A focused F/G regression keeps the original case numbers for all
+    # loadout, group and timing predicates.
+    if first==6:
+        resets=tree.findall(".//set_value[@name='$round'][@exact='1']")
+        assert len(resets)==4
+        for reset in resets:reset.set('exact','6')
     E.indent(tree)
     tree.write(dst,encoding='utf-8',xml_declaration=True)
 
-if __name__=='__main__':make(*sys.argv[1:])
+if __name__=='__main__':
+    import argparse
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('source')
+    parser.add_argument('destination')
+    parser.add_argument('--focus',action='store_true',help='Only F and G, then the dual raid')
+    args=parser.parse_args()
+    make(args.source,args.destination,first=6 if args.focus else 1)

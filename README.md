@@ -30,3 +30,7 @@ $digest = (Get-FileHash -LiteralPath .\JFR-baseline.xml.gz -Algorithm SHA256).Ha
 ```
 
 The [X4 modding guide](https://chemodun.github.io/x4/modding-support/running-x4-for-modding/) describes the module and save arguments. This launcher fixes both to the lab and checks the profile log for the second load pass and armed observer.
+
+## Release verification
+
+Read the [A-G results](A-G.md), [interpretation and limits](A-G-review.md), [plan](A-G-plan.md) and [initial single-sector pass](Nearby-164.md). Regenerate the tables from the aggregate observations with `python tools/report_pairs.py A-G.json`. The optional matrix generator takes a generated single-sector lab fixture as input. A live rerun requires local game files and an isolated save.
