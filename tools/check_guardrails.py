@@ -19,6 +19,10 @@ active = [j for j in jobs if 30<float(j['sec'])<46 and j['own']=='1']
 assert {'Line','Reserve','CAP','Strike'} <= {j['role'] for j in active}
 assert any(j['role']=='Line' and j['order']=='Attack' for j in active)
 assert all(e['rear']!='Attack' and e['strike']!='Attack' and e['pilot']=='1' for e in events if 30<float(e['sec'])<46)
+assert any(float(j['sec'])>46 and j['role']=='Strike' and j['ship']==events[0]['bomber']
+           and j['own']=='1' and j['order']=='Attack' for j in jobs)
+assert len({j['ship'] for j in jobs if j['role']=='Reserve'})==2
+print('PASS automatic strike resumes after scope change')
 print('PASS combat carrier, reserve carrier, CAP, manual order and inherited strike hold')
 assert any('plans='+options in log for options in ('Reserve|Strike','Strike|Reserve'))
 load = records(trace,'workload')
