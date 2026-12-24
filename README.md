@@ -19,3 +19,14 @@ Development tools may require a local X4 installation, extracted schemas or exte
 ## Fleet comparisons
 
 [Procurement and production](Procurement.md) covers all seven formations with fitted hulls, full ordnance and three production methods. [Paired Screen trials](Screen-trials.md) compare native Follow with Screen.
+
+## Direct slot 1 launch
+
+Tested on X4 8.00 with the dedicated 871010 profile. The [launcher](tools/start_range.ps1) requires the SHA256 of a known clean Test Range slot 1 backup. Store the backup independently. It refuses a different current save, a disabled range, or an existing X4 process. The installed fixture starts immediately on load. Start any log collectors first.
+
+```powershell
+$digest = (Get-FileHash -LiteralPath .\JFR-baseline.xml.gz -Algorithm SHA256).Hash
+.\tools\start_range.ps1 -BaselineSha256 $digest
+```
+
+The [X4 modding guide](https://chemodun.github.io/x4/modding-support/running-x4-for-modding/) describes the module and save arguments. This launcher fixes both to the lab and checks the profile log for the second load pass and armed observer.
