@@ -2,6 +2,8 @@
 
 X4: Foundations · Renab · 0.10
 
+[Fleet Doctrine 1.66 focused checks](Regroup-166.md)
+
 Developer trials only. Disposable saves. Runs only in the dedicated Fleet Doctrine laboratory.
 
 Developer test extension. Use only in an isolated profile with the dedicated laboratory start. Keep disabled for ordinary play. No campaign save or baseline is distributed.
