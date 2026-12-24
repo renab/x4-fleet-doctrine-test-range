@@ -1,0 +1,583 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mdscript xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="JFR_Range" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <cue name="JFR_Controller" namespace="this" module="renab_jfr_lab">
+      <conditions>
+        <event_cue_signalled cue="md.Setup.GameStart" />
+        <check_value value="player.galaxy.macro == macro.sws_galaxy_macro" />
+      </conditions>
+      <actions>
+        <set_value name="$phase" exact="'ready'" />
+        <set_value name="$owned" exact="[]" />
+        <create_group groupname="$actors" />
+        <set_value name="$launch" exact="false" />
+        <show_notification text="'JFD laboratory ready. Save to a new slot to start.'" />
+        <set_value name="$deck" exact="['A','B','C','D','E','F']" />
+        <set_value name="$fault" exact="null" />
+        <debug_to_file name="'JFR.log'" output="true" append="true" text="'[JFR] loaded v010'" />
+      </actions>
+      <cues>
+        <cue name="JFR_RunSaved" instantiate="true">
+          <conditions>
+            <check_any>
+              <event_game_saved success="true" />
+              <event_game_loaded />
+            </check_any>
+          </conditions>
+          <actions>
+            <do_if value="$phase == 'ready' and not $owned.count">
+              <set_value name="$launch" exact="true" />
+              <debug_to_file name="'JFR.log'" output="true" append="true" text="'[JFR] trigger %1'.[event.name]" />
+            </do_if>
+            <do_elseif value="event.name == 'event_game_loaded' and $phase != 'blocked'">
+              <set_value name="$fault" exact="'reload'" />
+            </do_elseif>
+          </actions>
+        </cue>
+        <cue name="JFR_Hit" instantiate="true">
+          <conditions>
+            <event_object_attacked group="$actors" />
+            <check_value value="$phase == 'fight'" />
+          </conditions>
+          <actions>
+            <do_if value="event.object == $flag and $wave.indexof.{event.param}">
+              <set_value name="$incoming" operation="add" />
+            </do_if>
+            <do_if value="event.param == $guard and $guard and $wave.indexof.{event.object}">
+              <set_value name="$hits" operation="add" />
+              <do_if value="$first lt 0">
+                <set_value name="$first" exact="(player.age - $start) / 1s" />
+              </do_if>
+            </do_if>
+            <do_elseif value="event.param == $flag or (event.param and not $owned.indexof.{event.param} and not $owned.indexof.{@event.param.container})">
+              <set_value name="$fault" exact="'outside_fire'" />
+            </do_elseif>
+          </actions>
+        </cue>
+        <cue name="JFR_Trace" instantiate="true">
+          <conditions>
+            <check_any>
+              <event_object_collided group="$actors"/>
+              <event_boost_started group="$actors"/>
+              <event_boost_stopped group="$actors"/>
+              <event_object_shield_damaged group="$actors"/>
+              <event_object_hull_damaged group="$actors"/>
+              <event_object_attacked group="$actors"/>
+            </check_any>
+            <check_value value="$phase == 'fight' and $command == 'JFD TRACE' and $wave.indexof.{event.object}"/>
+          </conditions>
+          <actions>
+            <debug_to_file name="'JFR.log'" output="true" append="true" text="'[JFR] detail id=%1 n=%2 sec=%3 ship=%4 kind=%5 other=%6 value=%7 shield=%8 boost=%9'.[$batch,$round,(player.age - $start) / 1s,event.object.idcode,event.name,@event.param.idcode,@event.param3,@event.object.shield,@event.object.boost.active]"/>
+          </actions>
+        </cue>
+        <cue name="JFR_Tick" instantiate="true" checkinterval="2s">
+          <conditions>
+            <check_value value="$phase != 'blocked'" />
+          </conditions>
+          <actions>
+            <do_if value="$phase == 'ready'">
+              <do_if value="$launch and not $reported?">
+                <debug_to_file name="'JFR.log'" output="true" append="true" text="'[JFR] armed module=%1 ship=%2 occupied=%3 owner=%4 map=%5 sector=%6'.[player.module,player.ship,player.occupiedship,@player.ship.owner,player.galaxy.macro,player.sector.macro]" />
+                <set_value name="$reported" exact="true" />
+              </do_if>
+              <do_if value="$launch and player.module == 'renab_jfr_lab' and player.ship and player.galaxy.macro == macro.sws_galaxy_macro">
+                <set_value name="$anchor" exact="player.ship" />
+                <set_value name="$command" exact="'JFD QUICK'" />
+                <set_value name="$sector" exact="$anchor.sector" />
+                <set_value name="$origin" exact="$anchor.relativeposition.{$sector}" />
+                <set_value name="$batch" exact="player.age / 1s" />
+                <set_value name="$round" exact="1" />
+                <set_value name="$retry" exact="0" />
+                <set_value name="$again" exact="false" />
+                <set_value name="$slot" exact="1" />
+                <set_value name="$remote" exact="$command == 'JFD REMOTE' or $command == 'JFD CHECK'" />
+                <set_value name="$limit" exact="if ($command == 'JFD QUICK' or $command == 'JFD CHECK') then 2 else if $command == 'JFD VERIFY' then 4 else if $command == 'JFD PILOT' then 12 else if $command == 'JFD FULL' then 60 else 30" />
+                <set_value name="$fault" exact="null" />
+                <do_if value="$command == 'JFD TRACE'">
+                  <set_value name="$limit" exact="6"/>
+                  <set_value name="$deck" exact="['E','F','B','E','F','B']"/>
+                </do_if>
+                <set_value name="$phase" exact="'arm'" />
+                <set_value name="$until" exact="player.age + 10s" />
+                <create_loadout result="$fitT">
+                  <macros>
+                    <engine macro="engine_tiehd_macro" path="../con_engine_01" />
+                    <engine macro="engine_tiehd_macro" path="../con_engine_02" />
+                    <weapon macro="weapon_ms2_s_laser_macro" path="../con_weapon_01" />
+                    <weapon macro="weapon_ms2_s_laser_macro" path="../con_weapon_02" />
+                    <shield macro="shield_s_quintadint_macro" path="../con_shield_01" />
+                  </macros>
+                  <software>
+                    <software ware="software_flightassistmk1" />
+                    <software ware="software_scannerobjectmk1" />
+                    <software ware="software_targetmk1" />
+                  </software>
+                  <virtualmacros>
+                    <thruster macro="thruster_gen_s_combat_01_mk2_macro" />
+                  </virtualmacros>
+                </create_loadout>
+                <create_loadout result="$fitI">
+                  <macros>
+                    <engine macro="engine_xl_destroyeri_macro" path="../con_engine_01" />
+                    <engine macro="engine_xl_destroyeri_macro" path="../con_engine_02" />
+                    <engine macro="engine_xl_destroyeri_macro" path="../con_engine_03" />
+                    <shield macro="shield_xl_isd_01_macro" path="../con_shield_xl_01" />
+                    <shield macro="shield_xl_isd_01_macro" path="../con_shield_xl_02" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_left-back-pd_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_left-back-pd_2" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_left-bottom_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_left-bottom_2" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_left-bottom_3" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_left-enginegroup_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_left-front-bottom-pd_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_left-front-pd_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_left-front-pd_2" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_left-mid-pd_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_left-mid-pd_2" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_left-niche-front_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_left-niche-front_2" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_left-niche-mid_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_left-tri-back_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_left-tri-back_2" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_left-tri-back_3" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_left-tri-front_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_left-tri-front_2" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_left-tri-mid_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_left-tri-mid_2" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_mid_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_mid_2" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_right-back-pd_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_right-back-pd_2" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_right-bottom_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_right-bottom_2" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_right-bottom_3" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_right-enginegroup_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_right-front-bottom-pd_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_right-front-pd_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_right-front-pd_2" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_right-mid-pd_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_right-mid-pd_2" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_right-niche-front_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_right-niche-front_2" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_right-niche-mid_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_right-tri-back_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_right-tri-back_2" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_right-tri-back_3" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_right-tri-front_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_right-tri-front_2" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_right-tri-mid_1" />
+                    <shield macro="shield_m_kuatrc_02_macro" path="../con_shieldgen_m_right-tri-mid_2" />
+                  </macros>
+                  <software>
+                    <software ware="software_flightassistmk1" />
+                    <software ware="software_scannerobjectmk1" />
+                    <software ware="software_targetmk1" />
+                  </software>
+                  <virtualmacros>
+                    <thruster macro="thruster_gen_xl_allround_01_mk2_macro" />
+                  </virtualmacros>
+                </create_loadout>
+                <create_loadout result="$fitL">
+                  <macros>
+                    <engine macro="engine_lancerfrigate_macro" path="../con_engine_01" />
+                    <engine macro="engine_lancerfrigate_macro" path="../con_engine_02" />
+                    <engine macro="engine_lancerfrigate_macro" path="../con_engine_03" />
+                    <engine macro="engine_lancerfrigate_macro" path="../con_engine_04" />
+                    <shield macro="shield_light_l_imp_macro" path="../con_shieldgen_l_1" />
+                    <shield macro="shield_light_l_imp_macro" path="../con_shieldgen_l_2" />
+                  </macros>
+                  <groups>
+                    <shields macro="shield_m_kuatrc_02_macro" group="center-pds" exact="2" />
+                    <shields macro="shield_m_kuatrc_02_macro" group="left-pds" exact="2" />
+                    <shields macro="shield_m_kuatrc_02_macro" group="right-pds" exact="2" />
+                    <shields macro="shield_m_kuatrc_02_macro" group="flak-pds" exact="2" />
+                    <turrets macro="turret_m_ag2g_green_lancer_macro" group="center-pds" exact="4" />
+                    <turrets macro="turret_m_ag2g_green_lancer_macro" group="left-pds" exact="4" />
+                    <turrets macro="turret_m_ag2g_green_lancer_macro" group="right-pds" exact="4" />
+                    <turrets macro="turret_m_duallaser_green_02_macro" group="flak-pds" exact="8" />
+                  </groups>
+                  <software>
+                    <software ware="software_flightassistmk1" />
+                    <software ware="software_scannerobjectmk1" />
+                    <software ware="software_targetmk1" />
+                  </software>
+                  <virtualmacros>
+                    <thruster macro="thruster_gen_l_allround_01_mk2_macro" />
+                  </virtualmacros>
+                </create_loadout>
+                <debug_to_file name="'JFR.log'" output="true" append="true" text="'[JFR] batch id=%1 plan=%2'.[$batch,$limit]" />
+                <show_notification text="'JFD range armed. Rename to JFD STOP to cancel. Starts in 10 seconds.'" />
+              </do_if>
+            </do_if>
+            <do_else>
+              <do_if value="not @$anchor.exists or player.ship != $anchor or @$anchor.name == 'JFD STOP' or @$anchor.sector != $sector or @$anchor.dock">
+                <set_value name="$fault" exact="'cancelled'" />
+              </do_if>
+              <do_elseif value="$anchor.distanceto.[$sector,$origin] gt 2km">
+                <set_value name="$fault" exact="'observer_moved'" />
+              </do_elseif>
+              <do_if value="not $fault and $phase == 'arm' and player.age ge $until">
+                <set_value name="$case" exact="if ($command == 'JFD QUICK' or $command == 'JFD CHECK' or $command == 'JFD VERIFY') then (if $round == 1 or $round == 3 then 'D' else 'F') else $deck.{$slot}" />
+                <set_value name="$bearing" exact="($round - 1) * 60deg + $retry * 19deg" />
+                <set_value name="$radius" exact="if $remote then 220km else 20km" />
+                <set_value name="$center" exact="position.[$origin.x + sin($bearing) * $radius,$origin.y + cos($bearing) * $radius,$origin.z]" />
+                <set_value name="$phase" exact="'spawn'" />
+              </do_if>
+              <do_if value="not $fault and ($phase == 'spawn' or $phase == 'settle' or $phase == 'fight')">
+                <find_ship name="$around" space="$sector" multiple="true" recursive="true">
+                  <match_distance space="$sector" value="$center" max="1000km" />
+                </find_ship>
+                <do_for_each name="$other" in="$around">
+                  <do_if value="$other != $anchor and not $owned.indexof.{$other} and $other.isoperational">
+                    <set_value name="$fault" exact="'traffic'" />
+                  </do_if>
+                </do_for_each>
+                <do_if value="$phase == 'spawn'">
+                  <find_station name="$station" space="$sector">
+                    <match_distance space="$sector" value="$center" max="1000km" />
+                  </find_station>
+                  <do_if value="$station">
+                    <set_value name="$fault" exact="'station'" />
+                  </do_if>
+                </do_if>
+              </do_if>
+              <do_if value="not $fault and $phase == 'spawn'">
+                <set_value name="$wave" exact="[]" />
+                <set_value name="$guard" exact="null" />
+                <set_value name="$incoming" exact="0" />
+                <set_value name="$hits" exact="0" />
+                <set_value name="$first" exact="-1" />
+                <set_value name="$lost" exact="0" />
+                <set_value name="$maxsep" exact="0" />
+                <set_value name="$shieldMin" exact="100" />
+                <set_value name="$guardMin" exact="100" />
+                <set_value name="$fighterMin" exact="1200" />
+                <set_value name="$guardHull" exact="-1" />
+                <set_value name="$flagHull" exact="100" />
+                <set_value name="$flagLoss" exact="0" />
+                <set_value name="$flag" exact="null" />
+                <create_ship name="$flag" macro="macro.indoctrinator_macro" sector="$sector" capturable="false" commandeerable="false">
+                  <owner exact="faction.player" overridenpc="true" />
+                  <pilot>
+                    <select race="race.argon" tags="tag.aipilot" />
+                  </pilot>
+                  <loadout loadout="$fitI" />
+                  <safepos value="$center" max="300m" />
+                  <rotation yaw="0deg" />
+                </create_ship>
+                <do_if value="@$flag.exists">
+                  <append_to_list name="$owned" exact="$flag" />
+                  <add_to_group groupname="$actors" object="$flag" />
+                  <set_object_relation_behaviour object="$flag" disable="true" />
+                  <set_object_docking_enabled object="$flag" enabled="false" />
+                  <do_if value="$flag.pilot">
+                    <set_skill entity="$flag.pilot" type="skilltype.piloting" exact="12" />
+                    <set_skill entity="$flag.pilot" type="skilltype.morale" exact="12" />
+                  </do_if>
+                </do_if>
+                <do_else>
+                  <set_value name="$fault" exact="'spawn'" />
+                </do_else>
+                <do_if value="$case != 'F' and not $fault">
+                  <set_value name="$guard" exact="null" />
+                  <create_ship name="$guard" macro="macro.lancerfrigate_macro" sector="$sector" capturable="false" commandeerable="false">
+                    <owner exact="faction.player" overridenpc="true" />
+                    <pilot>
+                      <select race="race.argon" tags="tag.aipilot" />
+                    </pilot>
+                    <loadout loadout="$fitL" />
+                    <safepos value="position.[$center.x,$center.y,$center.z + 2km]" max="300m" />
+                    <rotation yaw="0deg" />
+                  </create_ship>
+                  <do_if value="@$guard.exists">
+                    <append_to_list name="$owned" exact="$guard" />
+                    <add_to_group groupname="$actors" object="$guard" />
+                    <set_object_relation_behaviour object="$guard" disable="true" />
+                    <set_object_docking_enabled object="$guard" enabled="false" />
+                    <do_if value="$guard.pilot">
+                      <set_skill entity="$guard.pilot" type="skilltype.piloting" exact="12" />
+                      <set_skill entity="$guard.pilot" type="skilltype.morale" exact="12" />
+                    </do_if>
+                  </do_if>
+                  <do_else>
+                    <set_value name="$fault" exact="'spawn'" />
+                  </do_else>
+                </do_if>
+                <do_all exact="12" counter="$i">
+                  <do_if value="not $fault">
+                    <set_value name="$tie" exact="null" />
+                    <create_ship name="$tie" macro="macro.tie_fighter_mg_macro" sector="$sector" capturable="false" commandeerable="false">
+                      <owner exact="faction.indibhg" overridenpc="true" />
+                      <pilot>
+                        <select race="race.argon" tags="tag.aipilot" />
+                      </pilot>
+                      <loadout loadout="$fitT" />
+                      <safepos value="position.[$center.x + ($i - 6.5) * 800m,$center.y,$center.z + 15km]" max="300m" />
+                      <rotation yaw="180deg" />
+                    </create_ship>
+                    <do_if value="@$tie.exists">
+                      <append_to_list name="$owned" exact="$tie" />
+                      <add_to_group groupname="$actors" object="$tie" />
+                      <set_object_relation_behaviour object="$tie" disable="true" />
+                      <set_object_docking_enabled object="$tie" enabled="false" />
+                      <do_if value="$tie.pilot">
+                        <set_skill entity="$tie.pilot" type="skilltype.piloting" exact="12" />
+                        <set_skill entity="$tie.pilot" type="skilltype.morale" exact="12" />
+                      </do_if>
+                      <append_to_list name="$wave" exact="$tie" />
+                    </do_if>
+                    <do_else>
+                      <set_value name="$fault" exact="'spawn'" />
+                    </do_else>
+                  </do_if>
+                </do_all>
+                <do_for_each name="$unit" in="$owned">
+                  <create_order object="$unit" id="'Wait'" immediate="true">
+                    <param name="noattackresponse" value="true" />
+                    <param name="holdfire" value="$unit == $flag" />
+                  </create_order>
+                </do_for_each>
+                <set_value name="$until" exact="player.age + 4s" />
+                <set_value name="$phase" exact="'settle'" />
+              </do_if>
+              <do_if value="not $fault and ($phase == 'fight' or ($phase == 'settle' and player.age ge $until))">
+                <do_for_each name="$unit" in="$owned">
+                  <do_if value="@$unit.isoperational">
+                    <do_if value="$unit.sector != $sector or $unit.distanceto.[$sector,$center] gt 35km">
+                      <set_value name="$fault" exact="'boundary'" />
+                    </do_if>
+                    <do_if value="($unit.attention ge attention.visible) == $remote">
+                      <set_value name="$fault" exact="'attention'" />
+                    </do_if>
+                    <do_if value="$unit.isplayerowned == ($wave.indexof.{$unit} gt 0)">
+                      <set_value name="$fault" exact="'owner'" />
+                    </do_if>
+                  </do_if>
+                </do_for_each>
+              </do_if>
+              <do_if value="not $fault and $phase == 'settle' and player.age ge $until">
+                <debug_to_file name="'JFR.log'" output="true" append="true" text="'[JFR] fit id=%1 n=%2 flagShield=%3 flagTurrets=%4 flagWeapons=%5 guardShield=%6 guardTurrets=%7 guardActive=%8 wave=%9'.[$batch,$round,@$flag.maxshield,@$flag.turrets.all.count,@$flag.weapons.all.count,@$guard.maxshield,@$guard.turrets.all.count,@$guard.turrets.operational.count,$wave.count]" />
+                <do_if value="$wave.count != 12 or not @$flag.isoperational or $flag.turrets.all.count or $flag.weapons.all.count or $flag.maxshield le 0 or ($case != 'F' and (not @$guard.isoperational or @$guard.turrets.operational.count != 20 or @$guard.maxshield le 0))">
+                  <set_value name="$fault" exact="'fit'" />
+                </do_if>
+                <do_for_each name="$unit" in="$owned">
+                  <do_if value="not @$unit.isoperational or not @$unit.pilot or not @$unit.engines.operational.count">
+                    <set_value name="$fault" exact="'pilot_engine'" />
+                  </do_if>
+                </do_for_each>
+                <do_for_each name="$tie" in="$wave">
+                  <do_if value="@$tie.weapons.operational.count != 2">
+                    <set_value name="$fault" exact="'guns'" />
+                  </do_if>
+                </do_for_each>
+                <do_if value="not $fault">
+                  <debug_to_file name="'JFR.log'" output="true" append="true" text="'[JFR] geometry id=%1 n=%2 retry=%3 centerOffset=%4 spacing=%5'.[$batch,$round,$retry,$flag.distanceto.[$sector,$center] / 1m,if $guard then $guard.distanceto.{$flag} / 1m else -1]" />
+                  <do_if value="$flag.distanceto.[$sector,$center] gt 500m or ($guard and ($guard.distanceto.{$flag} lt 1.5km or $guard.distanceto.{$flag} gt 2.5km))">
+                    <set_value name="$fault" exact="'spacing'" />
+                  </do_if>
+                  <set_turrets_armed object="$flag" armed="false" />
+                  <do_if value="$guard">
+                    <cancel_all_orders object="$guard" />
+                    <do_for_each name="$gun" in="$guard.turrets.operational.list">
+                      <set_weapon_mode weapon="$gun" weaponmode="weaponmode.attackfighters" />
+                    </do_for_each>
+                    <set_turrets_armed object="$guard" armed="$case != 'E'" />
+                  </do_if>
+                  <do_for_each name="$tie" in="$wave">
+                    <do_if value="$tie.distanceto.{$flag} lt 14km or $tie.distanceto.{$flag} gt 16.5km">
+                      <set_value name="$fault" exact="'formation'" />
+                    </do_if>
+                    <cancel_all_orders object="$tie" />
+                    <set_relation_boost object="$tie" otherobject="$flag" value="-1.0" silent="true" />
+                    <set_relation_boost object="$flag" otherobject="$tie" value="-1.0" silent="true" />
+                    <do_if value="$guard">
+                      <set_relation_boost object="$guard" otherobject="$tie" value="-1.0" silent="true" />
+                      <set_relation_boost object="$tie" otherobject="$guard" value="-1.0" silent="true" />
+                    </do_if>
+                    <do_if value="not $tie.mayattack.{$flag} or ($guard and not @$guard.mayattack.{$tie})">
+                      <set_value name="$fault" exact="'hostility'" />
+                    </do_if>
+                  </do_for_each>
+                </do_if>
+                <do_if value="not $fault">
+                  <do_if value="$case == 'A' or $case == 'E'">
+                    <create_order object="$guard" id="'Wait'" immediate="true">
+                      <param name="noattackresponse" value="true" />
+                      <param name="holdfire" value="$case == 'E'" />
+                    </create_order>
+                  </do_if>
+                  <do_elseif value="$case == 'B'">
+                    <set_object_commander object="$guard" commander="$flag" assignment="assignment.follow" />
+                    <create_order object="$guard" id="'Follow'" default="true">
+                      <param name="target" value="$flag" />
+                    </create_order>
+                  </do_elseif>
+                  <do_elseif value="$case == 'C'">
+                    <set_object_commander object="$guard" commander="$flag" assignment="assignment.defence" />
+                    <create_order object="$guard" id="'Escort'" default="true">
+                      <param name="target" value="$flag" />
+                    </create_order>
+                  </do_elseif>
+                  <do_elseif value="$case == 'D'">
+                    <create_order object="$guard" id="'Attack'" immediate="true">
+                      <param name="primarytarget" value="$wave.{6}" />
+                      <param name="secondarytargets" value="$wave" />
+                    </create_order>
+                  </do_elseif>
+                  <do_for_each name="$tie" in="$wave">
+                    <create_order object="$tie" id="'Attack'" immediate="true">
+                      <param name="primarytarget" value="$flag" />
+                    </create_order>
+                  </do_for_each>
+                  <set_value name="$start" exact="player.age" />
+                  <set_value name="$base" exact="$flag.shield + $flag.hull" />
+                  <set_value name="$phase" exact="'fight'" />
+                  <debug_to_file name="'JFR.log'" output="true" append="true" text="'[JFR] begin id=%1 n=%2 case=%3 mode=%4 flag=%5 guard=%6 attention=%7'.[$batch,$round,$case,if $remote then 'remote' else 'near',$flag.idcode,@$guard.idcode,$flag.attention]" />
+                  <show_notification text="'JFD %1/%2 • %3 • %4'.[$round,$limit,$case,if $remote then 'remote' else 'near']" />
+                </do_if>
+              </do_if>
+              <do_if value="not $fault and $phase == 'fight'">
+                <set_value name="$seconds" exact="(player.age - $start) / 1s" />
+                <set_value name="$alive" exact="0" />
+                <set_value name="$total" exact="0" />
+                <set_value name="$fighterShield" exact="0" />
+                <set_value name="$readyGuns" exact="0" />
+                <set_value name="$fighterGuns" exact="0" />
+                <do_if value="@$guard.isoperational">
+                  <do_for_each name="$gun" in="$guard.turrets.operational.list">
+                    <do_if value="$gun.isreadytofire">
+                      <set_value name="$readyGuns" operation="add" />
+                    </do_if>
+                    <do_if value="$gun.mode == weaponmode.attackfighters">
+                      <set_value name="$fighterGuns" operation="add" />
+                    </do_if>
+                  </do_for_each>
+                </do_if>
+                <set_value name="$orders" exact="0" />
+                <set_value name="$closest" exact="999999" />
+                <do_if value="$case != 'E' and @$guard.isoperational and $fighterGuns != @$guard.turrets.operational.count">
+                  <set_value name="$fault" exact="'turret_mode'" />
+                </do_if>
+                <do_for_each name="$tie" in="$wave">
+                  <do_if value="@$tie.isoperational">
+                    <do_if value="@$guard.isoperational">
+                      <set_value name="$closest" exact="[$closest,$tie.distanceto.{$guard} / 1m].min" />
+                    </do_if>
+                    <set_value name="$alive" operation="add" />
+                    <do_if value="$command == 'JFD TRACE'">
+                      <debug_to_file name="'JFR.log'" output="true" append="true" text="'[JFR] craft id=%1 n=%2 sec=%3 ship=%4 shield=%5 hull=%6 boost=%7 speed=%8 dist=%9'.[$batch,$round,$seconds,$tie.idcode,$tie.shield,$tie.hullpercentage,$tie.boost.active,$tie.speed,if @$flag.isoperational then $tie.distanceto.{$flag} / 1m else -1]"/>
+                    </do_if>
+                    <set_value name="$fighterShield" operation="add" exact="$tie.shield" />
+                    <set_value name="$total" operation="add" exact="$tie.hullpercentage" />
+                    <do_if value="@$tie.order.id == 'Attack'">
+                      <set_value name="$orders" operation="add" />
+                    </do_if>
+                  </do_if>
+                </do_for_each>
+                <set_value name="$fighterMin" exact="[$fighterMin,$total].min" />
+                <set_value name="$lost" exact="12 - $alive" />
+                <do_if value="@$flag.isoperational">
+                  <set_value name="$flagHull" exact="$flag.hullpercentage" />
+                  <set_value name="$shieldMin" exact="[$shieldMin,$flag.shieldpercentage].min" />
+                  <set_value name="$flagLoss" exact="[$flagLoss,$base - $flag.shield - $flag.hull].max" />
+                </do_if>
+                <do_else>
+                  <set_value name="$flagHull" exact="0" />
+                  <set_value name="$shieldMin" exact="0" />
+                  <set_value name="$flagLoss" exact="$base" />
+                </do_else>
+                <do_if value="@$guard.isoperational">
+                  <set_value name="$guardHull" exact="$guard.hullpercentage" />
+                  <set_value name="$guardMin" exact="[$guardMin,$guard.shieldpercentage].min" />
+                  <do_if value="@$flag.isoperational">
+                    <set_value name="$maxsep" exact="[$maxsep,$guard.distanceto.{$flag} / 1m].max" />
+                  </do_if>
+                </do_if>
+                <do_elseif value="$case != 'F'">
+                  <set_value name="$guardHull" exact="0" />
+                  <set_value name="$guardMin" exact="0" />
+                </do_elseif>
+                <do_if value="$seconds ge 2 and $seconds lt 4 and @$guard.isoperational">
+                  <do_if value="($case == 'B' and ($guard.commander != $flag or $guard.assignment != assignment.follow)) or ($case == 'C' and ($guard.commander != $flag or $guard.assignment != assignment.defence)) or (($case == 'A' or $case == 'E') and @$guard.order.id != 'Wait')">
+                    <set_value name="$fault" exact="'assignment'" />
+                  </do_if>
+                </do_if>
+                <do_if value="$seconds ge 4 and $seconds lt 6 and $alive and not $orders and not $incoming">
+                  <set_value name="$fault" exact="'orders'" />
+                </do_if>
+                <do_if value="$case == 'E' and $hits">
+                  <set_value name="$fault" exact="'ceasefire'" />
+                </do_if>
+                <debug_to_file name="'JFR.log'" output="true" append="true" text="'[JFR] battery id=%1 n=%2 sec=%3 ready=%4 antiFighter=%5 defence=%6 fighterShields=%7 fighterHullPctSum=%8 guardAttention=%9'.[$batch,$round,$seconds,$readyGuns,$fighterGuns,@$guard.defencenpc,$fighterShield,$total,@$guard.attention]" />
+                <debug_to_file name="'JFR.log'" output="true" append="true" text="'[JFR] contact id=%1 n=%2 sec=%3 closest=%4 incoming=%5 shield=%6 hull=%7 attention=%8'.[$batch,$round,$seconds,$closest,$incoming,@$flag.shield,@$flag.hull,@$flag.attention]" />
+                <debug_to_file name="'JFR.log'" output="true" append="true" text="'[JFR] sample id=%1 n=%2 sec=%3 alive=%4 attacks=%5 order=%6 flagShield=%7 guardShield=%8 events=%9'.[$batch,$round,$seconds,$alive,$orders,@$guard.order.id,@$flag.shieldpercentage,@$guard.shieldpercentage,$hits]" />
+                <do_if value="not $fault and (not $alive or not @$flag.isoperational or $seconds ge (if ($command == 'JFD QUICK' or $command == 'JFD CHECK' or $command == 'JFD VERIFY' or $command == 'JFD TRACE') then 50 else 120))">
+                  <debug_to_file name="'JFR.log'" output="true" append="true" text="'[JFR] metrics id=%1 n=%2 peakLoss=%3 minShield=%4 hull=%5 guardMin=%6 guardHull=%7 maxMetres=%8 fighterHullLoss=%9'.[$batch,$round,$flagLoss,$shieldMin,$flagHull,if $case == 'F' then -1 else $guardMin,$guardHull,$maxsep,1200 - $fighterMin]" />
+                  <debug_to_file name="'JFR.log'" output="true" append="true" text="'[JFR] end id=%1 n=%2 sec=%3 lost=%4 events=%5 first=%6 reason=%7 incoming=%8'.[$batch,$round,$seconds,$lost,$hits,$first,if not @$flag.isoperational then 'protected_lost' else if not $alive then 'wave_down' else 'timeout',$incoming]" />
+                  <set_value name="$phase" exact="'clean'" />
+                </do_if>
+              </do_if>
+              <do_if value="$fault or $phase == 'clean'">
+                <do_if value="$phase == 'settle' and ($fault == 'spacing' or $fault == 'formation') and $retry lt 2">
+                  <debug_to_file name="'JFR.log'" output="true" append="true" text="'[JFR] retry id=%1 n=%2 reason=%3'.[$batch,$round,$fault]" />
+                  <set_value name="$again" exact="true" />
+                  <set_value name="$retry" operation="add" />
+                  <set_value name="$fault" exact="null" />
+                </do_if>
+                <set_value name="$phase" exact="'cool'" />
+                <clear_group group="$actors" />
+                <do_for_each name="$unit" in="$owned">
+                  <do_if value="@$unit.exists and $unit != player.ship and $unit != player.occupiedship and $unit != player.container">
+                    <destroy_object object="$unit" explosion="false" />
+                  </do_if>
+                </do_for_each>
+                <do_if value="$fault">
+                  <debug_to_file name="'JFR.log'" output="true" append="true" text="'[JFR] abort id=%1 n=%2 reason=%3'.[$batch,$round,$fault]" />
+                  <show_notification text="'JFD stopped • %1 • reload your clean baseline'.[$fault]" />
+                  <set_value name="$phase" exact="'blocked'" />
+                </do_if>
+                <do_else>
+                  <set_value name="$until" exact="player.age + 10s" />
+                </do_else>
+              </do_if>
+              <do_elseif value="$phase == 'cool' and player.age ge $until">
+                <do_for_each name="$unit" in="$owned">
+                  <do_if value="@$unit.isoperational">
+                    <set_value name="$fault" exact="'cleanup'" />
+                  </do_if>
+                </do_for_each>
+                <do_if value="not $fault">
+                  <set_value name="$owned" exact="[]" />
+                  <do_if value="$again">
+                    <set_value name="$again" exact="false" />
+                    <set_value name="$phase" exact="'arm'" />
+                  </do_if>
+                  <do_elseif value="$round == $limit">
+                    <debug_to_file name="'JFR.log'" output="true" append="true" text="'[JFR] complete id=%1 runs=%2'.[$batch,$round]" />
+                    <show_notification text="'JFD range finished • %1 runs • reload clean baseline'.[$round]" />
+                    <set_value name="$phase" exact="'blocked'" />
+                  </do_elseif>
+                  <do_else>
+                    <set_value name="$retry" exact="0" />
+                    <set_value name="$round" operation="add" />
+                    <set_value name="$slot" operation="add" />
+                    <do_if value="($command == 'JFD VERIFY' and $round == 3) or ($command == 'JFD TRACE' and $round == 4)">
+                      <set_value name="$remote" exact="true" />
+                    </do_if>
+                    <do_if value="$slot gt 6">
+                      <set_value name="$slot" exact="1" />
+                      <do_if value="$command == 'JFD FULL' or $command == 'JFD PILOT'">
+                        <set_value name="$remote" exact="not $remote" />
+                      </do_if>
+                    </do_if>
+                    <set_value name="$phase" exact="'arm'" />
+                  </do_else>
+                </do_if>
+              </do_elseif>
+            </do_else>
+          </actions>
+        </cue>
+      </cues>
+    </cue>
+  </cues>
+</mdscript>

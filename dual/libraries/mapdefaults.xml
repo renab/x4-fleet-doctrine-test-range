@@ -1,0 +1,13 @@
+<diff>
+  <add sel="/defaults">
+    <dataset macro="renab_jfr_outer_cluster_macro">
+      <properties>
+        <identification name="{981622,1}" description="{981622,2}"/>
+        <area sunlight="1" economy="0" security="0"/>
+      </properties>
+    </dataset>
+    <dataset macro="renab_jfr_outer_sector_macro">
+      <properties><identification name="{981622,1}" description="{981622,2}"/></properties>
+    </dataset>
+  </add>
+</diff>
