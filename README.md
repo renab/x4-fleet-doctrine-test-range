@@ -15,3 +15,7 @@ Copy the `fleet_doctrine_range` directory into X4’s `extensions` directory. Th
 For the two-sector configuration, overlay the contents of `dual/` onto the installed `fleet_doctrine_range/` directory, including the replacement language file. Keep the base directory intact for the single-sector configuration.
 
 Development tools may require a local X4 installation, extracted schemas or external test fixtures. Game files, other mods, saves and local logs are excluded.
+
+## Fleet comparisons
+
+[Procurement and production](Procurement.md) covers all seven formations with fitted hulls, full ordnance and three production methods. [Paired Screen trials](Screen-trials.md) compare native Follow with Screen.
