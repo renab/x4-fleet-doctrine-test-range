@@ -2,7 +2,7 @@
 
 X4: Foundations · Renab · 0.10
 
-[Fleet Doctrine 1.67 standing doctrines](Standing-167.md) · [Fleet Doctrine 1.66 focused checks](Regroup-166.md)
+[Fleet Doctrine 1.68 strike control](Strike-168.md) · [Fleet Doctrine 1.67 standing doctrines](Standing-167.md) · [Fleet Doctrine 1.66 focused checks](Regroup-166.md)
 
 Developer trials only. Disposable saves. Runs only in the dedicated Fleet Doctrine laboratory.
 
